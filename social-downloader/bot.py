@@ -20,6 +20,7 @@ TIMEOUT_SECONDS = int(os.getenv("DOWNLOAD_TIMEOUT_SECONDS", "150"))
 MAX_CONCURRENT = max(1, int(os.getenv("MAX_CONCURRENT_DOWNLOADS", "1")))
 DATA_DIR = Path(os.getenv("DATA_DIR", "data"))
 CHANNELS_FILE = DATA_DIR / "channels.json"
+GROUP_SEED_MARKER = DATA_DIR / ".default_groups_seeded"
 ALLOWED_HOSTS = {"instagram.com", "www.instagram.com", "m.instagram.com", "tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"}
 DOWNLOAD_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -40,6 +41,27 @@ def channels_save(rows):
     tmp = CHANNELS_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(CHANNELS_FILE)
+
+
+def seed_default_groups():
+    """Seed configured groups once, then let the owner manage the saved list."""
+    if GROUP_SEED_MARKER.exists():
+        return
+    try:
+        defaults = json.loads(os.getenv("DEFAULT_GROUPS_JSON", "[]"))
+    except json.JSONDecodeError:
+        log.warning("DEFAULT_GROUPS_JSON is not valid JSON")
+        defaults = []
+    rows = channels_load()
+    existing = {str(row.get("chat_id")) for row in rows}
+    if isinstance(defaults, list):
+        for row in defaults:
+            if isinstance(row, dict) and row.get("chat_id") and row.get("invite_url"):
+                if str(row["chat_id"]) not in existing:
+                    rows.append({"chat_id": str(row["chat_id"]), "invite_url": row["invite_url"]})
+                    existing.add(str(row["chat_id"]))
+    channels_save(rows)
+    GROUP_SEED_MARKER.touch()
 
 
 def home_keyboard():
@@ -212,6 +234,7 @@ async def handle_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def main():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    seed_default_groups()
     if shutil.which("yt-dlp") is None:
         raise SystemExit("yt-dlp is missing; install dependencies from requirements.txt")
     app = Application.builder().token(BOT_TOKEN).build()
