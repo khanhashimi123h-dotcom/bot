@@ -45,7 +45,7 @@ def channels_save(rows):
 def home_keyboard():
     return InlineKeyboardMarkup([
         [InlineKeyboardButton("📥 راهنمای دانلود", callback_data="help")],
-        [InlineKeyboardButton("📢 عضویت در کانال‌ها", callback_data="join"), InlineKeyboardButton("✅ بررسی عضویت", callback_data="check")],
+        [InlineKeyboardButton("👥 عضویت در گروه‌ها", callback_data="join"), InlineKeyboardButton("✅ بررسی عضویت", callback_data="check")],
         [InlineKeyboardButton("🛠 پنل مدیر", callback_data="admin")],
     ])
 
@@ -75,7 +75,7 @@ async def membership_ok(user_id, context):
 def join_keyboard(rows):
     buttons = []
     for idx, row in enumerate(rows, 1):
-        buttons.append([InlineKeyboardButton(f"📢 عضویت {idx}", url=row["invite_url"])])
+        buttons.append([InlineKeyboardButton(f"👥 عضویت در گروه {idx}", url=row["invite_url"])])
     buttons.append([InlineKeyboardButton("✅ من عضو شدم؛ بررسی کن", callback_data="check")])
     return InlineKeyboardMarkup(buttons)
 
@@ -97,7 +97,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     missing = await membership_ok(user_id, context)
     if missing:
-        await update.effective_message.reply_text("برای استفاده، اول در کانال‌های زیر عضو شو:", reply_markup=join_keyboard(missing))
+        await update.effective_message.reply_text("برای استفاده، اول در گروه‌های زیر عضو شو:", reply_markup=join_keyboard(missing))
         return
     await send_home(update, context)
 
@@ -110,7 +110,7 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif query.data in ("join", "check"):
         missing = await membership_ok(query.from_user.id, context)
         if missing:
-            await query.edit_message_text("هنوز عضویت همهٔ کانال‌ها تأیید نشده. بعد از عضویت دکمهٔ بررسی را بزن:", reply_markup=join_keyboard(missing))
+            await query.edit_message_text("هنوز عضویت در همهٔ گروه‌ها تأیید نشده. بعد از عضویت دکمهٔ بررسی را بزن:", reply_markup=join_keyboard(missing))
         else:
             await query.edit_message_text("✅ عضویت تأیید شد. حالا لینک عمومی را بفرست.", reply_markup=home_keyboard())
     elif query.data == "admin":
@@ -118,9 +118,9 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await query.answer("این پنل فقط برای مدیر اصلی است.", show_alert=True)
             return
         await query.edit_message_text(
-            "🛠 پنل مدیر\n\nدستورهای مدیریت عضویت اجباری:\n"
-            "/channel_add CHAT_ID LINK\n/channel_list\n/channel_remove CHAT_ID\n\n"
-            "ربات را در هر کانال، مدیر کن تا بتواند عضویت را بررسی کند.",
+            "🛠 پنل مدیر\n\nدستورهای مدیریت عضویت اجباری گروه‌ها:\n"
+            "/group_add CHAT_ID LINK\n/group_list\n/group_remove CHAT_ID\n\n"
+            "ربات را در هر گروه مدیر کن تا بتواند عضویت را بررسی کند. دستورهای قدیمی channel_add/list/remove هم فعال‌اند.",
             reply_markup=home_keyboard(),
         )
 
@@ -129,32 +129,32 @@ async def channel_add(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != OWNER_ID:
         return
     if len(context.args) < 2:
-        await update.effective_message.reply_text("روش استفاده:\n/channel_add -1001234567890 https://t.me/yourchannel")
+        await update.effective_message.reply_text("روش استفاده:\n/group_add -1001234567890 https://t.me/yourgroup")
         return
     chat_id, invite_url = context.args[0], context.args[1]
     if not re.fullmatch(r"-?\d+|@[A-Za-z0-9_]{5,}", chat_id) or not invite_url.startswith("https://t.me/"):
-        await update.effective_message.reply_text("شناسهٔ کانال یا لینک عضویت درست نیست.")
+        await update.effective_message.reply_text("شناسهٔ گروه یا لینک دعوت درست نیست.")
         return
     rows = channels_load()
     rows = [r for r in rows if str(r.get("chat_id")) != chat_id]
     rows.append({"chat_id": chat_id, "invite_url": invite_url})
     channels_save(rows)
-    await update.effective_message.reply_text("✅ کانال ذخیره شد. مطمئن شو ربات در آن کانال مدیر است.")
+    await update.effective_message.reply_text("✅ گروه ذخیره شد. مطمئن شو ربات در آن گروه مدیر است.")
 
 
 async def channel_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != OWNER_ID:
         return
     rows = channels_load()
-    text = "\n".join(f"• {r['chat_id']} — {r['invite_url']}" for r in rows) or "هیچ کانالی ثبت نشده."
-    await update.effective_message.reply_text("📢 کانال‌های اجباری:\n" + text)
+    text = "\n".join(f"• {r['chat_id']} — {r['invite_url']}" for r in rows) or "هیچ گروهی ثبت نشده."
+    await update.effective_message.reply_text("👥 گروه‌های اجباری:\n" + text)
 
 
 async def channel_remove(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.effective_user.id != OWNER_ID:
         return
     if not context.args:
-        await update.effective_message.reply_text("روش استفاده: /channel_remove CHAT_ID")
+        await update.effective_message.reply_text("روش استفاده: /group_remove CHAT_ID")
         return
     key = context.args[0]
     rows = channels_load()
@@ -182,7 +182,7 @@ async def handle_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = update.effective_user.id
     missing = await membership_ok(user_id, context)
     if missing:
-        await update.effective_message.reply_text("برای دانلود، اول عضو کانال‌ها شو:", reply_markup=join_keyboard(missing))
+        await update.effective_message.reply_text("برای دانلود، اول عضو گروه‌ها شو:", reply_markup=join_keyboard(missing))
         return
     raw = (update.effective_message.text or "").strip()
     match = re.search(r"https?://\S+", raw)
@@ -219,6 +219,9 @@ async def main():
     app.add_handler(CommandHandler("channel_add", channel_add))
     app.add_handler(CommandHandler("channel_list", channel_list))
     app.add_handler(CommandHandler("channel_remove", channel_remove))
+    app.add_handler(CommandHandler("group_add", channel_add))
+    app.add_handler(CommandHandler("group_list", channel_list))
+    app.add_handler(CommandHandler("group_remove", channel_remove))
     app.add_handler(CallbackQueryHandler(callback))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_link))
     log.info("Bot is starting; concurrent downloads=%s", MAX_CONCURRENT)
