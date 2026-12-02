@@ -1,0 +1,10 @@
+services:
+  social-downloader:
+    build: .
+    container_name: khan-social-downloader
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/app/data
+    mem_limit: 256m
+    cpus: 0.50
