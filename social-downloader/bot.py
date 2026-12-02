@@ -29,6 +29,7 @@ ALLOWED_HOSTS = {"instagram.com", "www.instagram.com", "m.instagram.com", "tikto
 DOWNLOAD_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT)
 DB_LOCK = threading.Lock()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("khan-social-downloader")
 
 TEXT = {
@@ -55,6 +56,7 @@ TEXT = {
         "success_free_other": "✅ فایل آماده شد. دانلودهای رایگان ویدیویی هنوز استفاده نشده‌اند.",
         "success_member": "✅ ویدیو آماده شد.",
         "timeout": "⌛ دریافت بیش از زمان مجاز طول کشید. بعداً دوباره تلاش کن.",
+        "rate_limited": "⏳ Instagram دسترسی ناشناس این سرور را موقتاً محدود کرده است. بعداً دوباره امتحان کن؛ ربات رمز یا کوکی حساب را نمی‌گیرد.",
         "failed": "❌ این لینک فعلاً قابل دریافت نیست؛ شاید خصوصی، منقضی، بزرگ‌تر از سقف یا پشتیبانی‌نشده باشد.",
         "admin": "🛠 پنل مدیر\n\n/group_add CHAT_ID LINK\n/group_list\n/group_remove CHAT_ID\n\nربات باید در هر گروه مدیر باشد. دستورهای قدیمی channel_add/list/remove هم فعال‌اند.",
         "admin_only": "این پنل فقط برای مدیر اصلی است.",
@@ -93,6 +95,7 @@ TEXT = {
         "success_free_other": "✅ Your file is ready. Your free video downloads are unchanged.",
         "success_member": "✅ Your video is ready.",
         "timeout": "⌛ The download took too long. Please try again later.",
+        "rate_limited": "⏳ Instagram temporarily limited anonymous access from this server. Please try again later; the bot does not use account passwords or cookies.",
         "failed": "❌ This link cannot be downloaded right now. It may be private, expired, too large, or unsupported.",
         "admin": "🛠 Admin panel\n\n/group_add CHAT_ID LINK\n/group_list\n/group_remove CHAT_ID\n\nMake the bot an admin in each group. The old channel_add/list/remove commands still work.",
         "admin_only": "This panel is for the main admin only.",
@@ -413,7 +416,12 @@ async def handle_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await status.edit_text(tr(lang, "timeout"))
     except Exception as exc:
         log.info("Download failed: %s", exc)
-        await status.edit_text(tr(lang, "failed"))
+        details = str(exc).lower()
+        if "instagram.com" in url.lower() and ("rate-limit" in details or "redirected to the login page" in details):
+            error_key = "rate_limited"
+        else:
+            error_key = "failed"
+        await status.edit_text(tr(lang, error_key))
 
 
 async def main():
